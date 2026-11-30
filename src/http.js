@@ -39,7 +39,7 @@ export function origin(req) {
 const CSP = [
   "default-src 'self'", "script-src 'self' https://plausible.io", "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https://upload.wikimedia.org https://thumb.wikimedia.org", "font-src 'self'",
-  "connect-src 'self' https://plausible.io", "frame-ancestors 'none'", "base-uri 'none'", "form-action 'self'", "object-src 'none'",
+  "connect-src 'self' https://plausible.io", "frame-ancestors 'none'", "base-uri 'none'", "form-action 'self'" + (cfg.wfpMerchant ? " https://secure.wayforpay.com" : ""), "object-src 'none'",
 ].join('; ');
 const SEC = {
   'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'x-frame-options': 'DENY',

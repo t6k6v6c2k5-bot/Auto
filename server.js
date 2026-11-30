@@ -6,6 +6,7 @@ import { guidesHub, guidePage } from './src/guides-views.js';
 import { warmRia, adIdFromUrl, adById, marketPrice } from './src/ria.js';
 import * as cm from './src/comments.js';
 import * as wt from './src/watch.js';
+import * as wfp from './src/wayforpay.js';
 import { GUIDES, GG } from './src/guides.js';
 import { nbuRate } from './src/nbu.js';
 import { getPhoto } from './src/photo.js';
@@ -110,6 +111,14 @@ async function api(req, res, url) {
         const c = await lemon.createCheckout({ order: o, name: `VINScope — ${d[0]}, VIN ${v.vin}`, redirectUrl: `${origin(req)}/${lang}/success?o=${o.id}&s=${o.secret}` });
         store.updateOrder(o.id, { stripe_session: `ls:${c.cents}` }); // ожидаемая сумма в валюте магазина
         return json(req, res, 200, { url: c.url });
+      }
+      if (payProvider() === 'wayforpay') {
+        store.updateOrder(o.id, { stripe_session: 'wfp:' + o.id }); // отметка провайдера (колонка общая)
+        const form = wfp.buildForm({
+          order: o, productName: `VINScope — ${d[0]}, VIN ${v.vin}`, lang,
+          returnUrl: `${cfg.baseUrl || origin(req)}/wfp/return?o=${o.id}&s=${o.secret}&l=${lang}`, serviceUrl: `${cfg.baseUrl || origin(req)}/webhook/wayforpay`,
+        });
+        return json(req, res, 200, { form });
       }
       if (payProvider() === 'mono') {
         const inv = await mono.createInvoice({
@@ -259,7 +268,12 @@ async function page(req, res, url, lang, rest) {
     const sec = url.searchParams.get('s') || '';
     if (!o || !o.success_secret || sec.length !== o.success_secret.length || !timingSafeEqual(Buffer.from(sec), Buffer.from(o.success_secret))) return redirect(res, `/${lang}/`);
     try {
-      if (o.stripe_session?.startsWith('ls:')) { /* Lemon Squeezy: оплату подтверждает вебхук */ } else if (o.stripe_session && !o.report && o.status === 'pending' && !o.stripe_session.startsWith('cs_')) {
+      if (o.stripe_session?.startsWith('wfp:')) {
+        if (!o.report && o.status === 'pending') { // вебхук может прийти позже — спрашиваем статус сами
+          const st = await wfp.checkStatus(o.id);
+          if (wfp.isPaid(st, o) && store.claimPaid(o.id, 'wfp_' + o.id)) await fulfil(o.id);
+        }
+      } else if (o.stripe_session?.startsWith('ls:')) { /* Lemon Squeezy: оплату подтверждает вебхук */ } else if (o.stripe_session && !o.report && o.status === 'pending' && !o.stripe_session.startsWith('cs_')) {
         const st = await mono.invoiceStatus(o.stripe_session); // вебхук может прийти позже — проверяем статус сами
         if (mono.isPaid(st, o) && store.claimPaid(o.id, st.invoiceId || o.stripe_session)) await fulfil(o.id);
       } else if (o.stripe_session && !o.report && o.status === 'pending') {
@@ -412,6 +426,18 @@ const server = createServer(async (req, res) => {
     if (pathname === '/comment' && req.method === 'POST') return commentPost(req, res);
     if (pathname === '/comment/report' && req.method === 'POST') return commentReport(req, res);
     if (pathname === '/admin/report') return adminReport(req, res, url);
+    if (pathname === '/wfp/return') { // WayForPay возвращает клиента POST-запросом: перенаправляем на обычную страницу «успех»
+      req.resume();
+      const q = url.searchParams, l = LANGS.includes(q.get('l')) ? q.get('l') : 'uk';
+      return redirect(res, /^[\w-]{1,40}$/.test(q.get('o') || '') && /^[\w-]{1,80}$/.test(q.get('s') || '') ? `/${l}/success?o=${q.get('o')}&s=${q.get('s')}` : `/${l}/`, 303);
+    }
+    if (pathname === '/webhook/wayforpay' && req.method === 'POST') {
+      const c = wfp.parseCallback(await readBody(req, 1e6));
+      if (!wfp.verifyCallback(c)) return send(req, res, 400, 'bad signature', 'text/plain');
+      const o = store.getOrder(String(c.orderReference));
+      if (o && o.stripe_session === 'wfp:' + o.id && wfp.isPaid(c, o) && store.claimPaid(o.id, 'wfp_' + o.id)) await fulfil(o.id);
+      return json(req, res, 200, wfp.callbackAnswer(String(c.orderReference)));
+    }
     if (pathname === '/webhook/lemon' && req.method === 'POST') {
       const raw = await readBody(req, 1e6);
       if (!lemon.verifyWebhook(raw, req.headers['x-signature'])) return send(req, res, 400, 'bad signature', 'text/plain');

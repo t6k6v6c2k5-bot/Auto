@@ -245,3 +245,26 @@ test('блок «Чи продається зараз»: бесплатно фа
   const { dict } = await import('../src/i18n.js');
   for (const l of ['uk', 'ru', 'en']) for (const k of ['ls_h', 'ls_yes', 'ls_none', 'ls_locked', 'ls_note']) assert.ok(dict(l)[k], l + k);
 });
+
+test('WayForPay: подпись формы, проверка вебхука и ответ', async () => {
+  const { cfg } = await import('../src/config.js');
+  const w = await import('../src/wayforpay.js');
+  const { createHmac } = await import('node:crypto');
+  Object.assign(cfg, { wfpMerchant: 'test_merch_n1', wfpSecret: 'flk3409refn54t54t*FNJRET', wfpDomain: 'www.market.ua' });
+  const hm = (parts) => createHmac('md5', cfg.wfpSecret).update(parts.join(';')).digest('hex');
+  const order = { id: 'abc123abc123', amount: 9900, email: 'a@b.ua' };
+  const f = w.buildForm({ order, productName: 'VINScope — Один звіт', returnUrl: 'https://x/wfp/return', serviceUrl: 'https://x/webhook/wayforpay', lang: 'uk' });
+  const q = f.fields;
+  assert.equal(q.amount, '99');
+  assert.equal(q.merchantSignature, hm([q.merchantAccount, q.merchantDomainName, q.orderReference, q.orderDate, q.amount, q.currency, q['productName[]'], q['productCount[]'], q['productPrice[]']]));
+  const cb = { merchantAccount: 'test_merch_n1', orderReference: order.id, amount: 99, currency: 'UAH', authCode: '123456', cardPan: '42****4242', transactionStatus: 'Approved', reasonCode: 1100 };
+  cb.merchantSignature = hm([cb.merchantAccount, cb.orderReference, cb.amount, cb.currency, cb.authCode, cb.cardPan, cb.transactionStatus, cb.reasonCode]);
+  assert.ok(w.isPaid(cb, order));
+  assert.ok(!w.isPaid({ ...cb, amount: 1 }, order), 'чужая сумма с той же подписью не проходит');
+  assert.ok(!w.isPaid({ ...cb, transactionStatus: 'Declined' }, order));
+  assert.ok(!w.isPaid({ ...cb, merchantSignature: 'deadbeef' }, order));
+  assert.deepEqual(w.parseCallback(JSON.stringify(cb)).orderReference, order.id);
+  assert.deepEqual(w.parseCallback(encodeURIComponent(JSON.stringify(cb)) + '=').orderReference, order.id);
+  const a = w.callbackAnswer(order.id);
+  assert.equal(a.signature, hm([a.orderReference, 'accept', a.time]));
+});

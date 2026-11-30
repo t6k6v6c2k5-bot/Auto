@@ -163,6 +163,7 @@ function system(ctx) {
     ['MARKETCHECK_API_KEY', flag(cfg.marketcheckKey), 'Рыночные цены США'],
     ['SEARCH_API_KEY', flag(cfg.searchKey), 'Поиск упоминаний авто'],
     ['MTSBU_TOKEN / INSURANCE_API_KEY', flag(cfg.mtsbuToken || cfg.insuranceKey), 'Проверка страховки'],
+    ['WAYFORPAY_MERCHANT / WAYFORPAY_SECRET', flag(cfg.wfpMerchant && cfg.wfpSecret, 'заданы (оплата включена)', 'не заданы', ''), 'WayForPay: приём платежей картой'],
     ['MONO_TOKEN', flag(cfg.monoToken, 'задан (оплата включена)', 'пусто — оплата выключена', ''), 'Monobank Acquiring'],
     ['LEMON_* / STRIPE_*', flag(cfg.lemonKey || cfg.stripeKey), 'Запасные платёжные системы'],
     ['SUPPORT_EMAIL', flag(cfg.supportEmail), 'Контакт для оферты'],

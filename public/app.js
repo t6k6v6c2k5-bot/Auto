@@ -103,6 +103,11 @@
       const r = await fetch('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
       const j = await r.json();
       if (!r.ok) { const e = new Error(j.error || 'error'); e.field = j.field; throw e; }
+      if (j.form) { // WayForPay: оплата идёт POST-формой на страницу провайдера
+        const f = document.createElement('form'); f.method = 'post'; f.action = j.form.action;
+        Object.entries(j.form.fields).forEach(([k, v]) => { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; f.appendChild(i); });
+        document.body.appendChild(f); f.submit(); return;
+      }
       location.href = j.url;
     } catch (e) {
       err.textContent = e.message; btn.disabled = false; setBusy(false);

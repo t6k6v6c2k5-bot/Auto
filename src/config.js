@@ -7,6 +7,9 @@ export const cfg = {
   registryToYear: Number(process.env.REGISTRY_TO_YEAR) || 0,          // для тестов: ограничить годы и пропустить текущий CSV
   registryMaxGB: Number(process.env.REGISTRY_MAX_GB) || 3.5,
   stripeKey: process.env.STRIPE_SECRET_KEY || '',
+  wfpMerchant: process.env.WAYFORPAY_MERCHANT || '',          // WayForPay: идентификатор мерчанта
+  wfpSecret: process.env.WAYFORPAY_SECRET || '',              // WayForPay: секретный ключ (подпись запросов и вебхуков)
+  wfpDomain: process.env.WAYFORPAY_DOMAIN || '',              // домен сайта, как он указан в кабинете WayForPay (по умолчанию — из BASE_URL)
   monoToken: process.env.MONO_TOKEN || '',
   lemonKey: process.env.LEMON_API_KEY || '',                    // Lemon Squeezy (работает без ФОП): ключ API, магазин, вариант товара, секрет вебхука
   lemonStore: process.env.LEMON_STORE_ID || '', lemonVariant: process.env.LEMON_VARIANT_ID || '', lemonSecret: process.env.LEMON_SIGNING_SECRET || '',
@@ -41,8 +44,9 @@ export const cfg = {
 };
 // Без Stripe-ключа сайт работает в режиме запуска: полный отчёт бесплатный (реальные данные), оплата не требуется.
 const lemonReady = () => Boolean(cfg.lemonKey && cfg.lemonStore && cfg.lemonVariant && cfg.lemonSecret);
-// приоритет: monobank (когда будет ФОП) → Lemon Squeezy (без ФОП) → Stripe
-export const payProvider = () => (cfg.monoToken ? 'mono' : lemonReady() ? 'lemon' : cfg.stripeKey ? 'stripe' : '');
+// приоритет: WayForPay → monobank (когда будет ФОП) → Lemon Squeezy (без ФОП) → Stripe
+export const wfpReady = () => Boolean(cfg.wfpMerchant && cfg.wfpSecret);
+export const payProvider = () => (wfpReady() ? 'wayforpay' : cfg.monoToken ? 'mono' : lemonReady() ? 'lemon' : cfg.stripeKey ? 'stripe' : '');
 export const paywallOn = () => Boolean(payProvider());
 
 // цены в копейках гривны (Stripe: currency uah)

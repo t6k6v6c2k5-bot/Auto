@@ -28,6 +28,7 @@
 | `SUPPORT_EMAIL` | показывается в футере и оферте; пока пусто — не показывается |
 | `OPERATOR_NAME`, `OPERATOR_DETAILS` | ФОП/ТОВ, ЄДРПОУ, адрес — в оферту и футер (нужны до приёма платежей) |
 | `ADMIN_KEY` | пароль для `/admin` (HTTP Basic, любое имя пользователя), минимум 16 символов |
+| `WAYFORPAY_MERCHANT`, `WAYFORPAY_SECRET`, `WAYFORPAY_DOMAIN` | **Оплата через WayForPay (основная, если заданы):** мерчант и секретный ключ из кабинета; `WAYFORPAY_DOMAIN` — домен сайта как в кабинете (по умолчанию из `BASE_URL`). Клиент платит на странице WayForPay (форма POST отправляется браузером), подтверждение — `POST /webhook/wayforpay` с подписью HMAC_MD5; возврат клиента — `/wfp/return`. Тест: `test_merch_n1` / `flk3409refn54t54t*FNJRET` / `www.market.ua` |
 | `MONO_TOKEN` | **Оплата через monobank (основная):** X-Token из web.monobank.ua (бизнес-кабинет) или тестовый с api.monobank.ua. Вебхук: `POST /webhook/mono` (адрес передаётся в счёте автоматически, подпись ECDSA проверяется). Автовозврат — отмена оплаты |
 | `LEMON_API_KEY`, `LEMON_STORE_ID`, `LEMON_VARIANT_ID`, `LEMON_SIGNING_SECRET`, `LEMON_CURRENCY` (USD) | **Оплата без ФОП (временно):** Lemon Squeezy продаёт от своего имени (Merchant of Record), выплаты через PayPal. Цена 99 ₴ пересчитывается в валюту магазина по курсу НБУ. Вебхук: `POST /webhook/lemon`, событие `order_created`. Когда задан `MONO_TOKEN`, используется monobank |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | альтернатива: оплата через Stripe (используется, если `MONO_TOKEN` не задан) |
